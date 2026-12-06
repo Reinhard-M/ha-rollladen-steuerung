@@ -13,6 +13,22 @@ from .entity import SteuerungEntity
 
 STATES = ["unknown", "night", "day", "shading", "shading_ending"]
 
+# Attributes of the diagnostics sensor that the recorder does not store.
+# They change often (raw input values every few minutes) or are large (command
+# log), and the same values are recorded by other entities anyway: the input
+# sources themselves, the input sensors and the "last command" sensor.
+# The live view (entity dialog, developer tools) still shows all attributes.
+DIAGNOSTICS_UNRECORDED = frozenset({
+    "helligkeit",
+    "aussentemperatur",
+    "zimmertemperatur",
+    "elevation",
+    "azimuth",
+    "verzögerung",
+    "letzter_befehl",
+    "befehlsprotokoll",
+})
+
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     c = entry.runtime_data
@@ -64,6 +80,7 @@ class DiagnosticSensor(SteuerungEntity, SensorEntity):
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:bug-outline"
+    _unrecorded_attributes = DIAGNOSTICS_UNRECORDED
 
     def __init__(self, controller, entry) -> None:
         super().__init__(controller, entry, "diagnostics")

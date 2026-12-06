@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.11
+
+* Diagnostics sensor: the frequently changing or large attributes (raw values of brightness, temperatures, elevation and azimuth, `verzögerung`, `letzter_befehl`, `befehlsprotokoll`) are no longer stored by the recorder. Each instance wrote about 2 MB of attribute data per day. The attributes are still shown live; the same values are recorded by the input sensors and the *Last command* sensor. Existing database entries are not changed and age out with the recorder's purge period.
+
 ## 1.10.10
 
 * A window contact that becomes *unavailable* or *unknown* no longer counts as a window change. Until now, a Home Assistant restart (Homematic is unloaded first, all contacts become unavailable) sent every shutter at night to its "closed" position. The last known contact state is kept; when the contact returns with the same value nothing happens.

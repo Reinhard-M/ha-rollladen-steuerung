@@ -877,3 +877,15 @@ async def test_no_commands_while_stopping(hass, freezer):
     await hass.async_block_till_done()
     assert n_cmds(e) == n
     hass.set_state(CoreState.running)
+
+
+async def test_diagnostics_unrecorded_attributes(hass, freezer):
+    """The noisy diagnostics attributes are excluded from the recorder, the rest stays."""
+    from custom_components.rollladen_steuerung.sensor import DIAGNOSTICS_UNRECORDED
+    e = await setup(hass, freezer)
+    attrs = hass.states.get(e.ids["diagnostics"]).attributes
+    # every excluded key really exists (guards against typos) and is still shown live
+    assert DIAGNOSTICS_UNRECORDED <= set(attrs)
+    ent = hass.data["entity_components"]["sensor"].get_entity(e.ids["diagnostics"])
+    assert DIAGNOSTICS_UNRECORDED <= ent._state_info["unrecorded_attributes"]
+    assert "bedingungen" not in ent._state_info["unrecorded_attributes"]
