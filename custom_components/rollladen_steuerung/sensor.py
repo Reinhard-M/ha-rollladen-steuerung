@@ -4,7 +4,15 @@
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import DEGREE, LIGHT_LUX, PERCENTAGE, UnitOfTemperature
+from homeassistant.const import (
+    DEGREE,
+    LIGHT_LUX,
+    PERCENTAGE,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    UnitOfTemperature,
+)
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from homeassistant.const import EntityCategory
 
@@ -106,7 +114,7 @@ INPUT_META = {
 }
 
 
-class InputSensor(SteuerungEntity, SensorEntity):
+class InputSensor(SteuerungEntity, SensorEntity, RestoreEntity):
     """Mirrors the value the controller reads from the respective input (diagnostics)."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -128,6 +136,15 @@ class InputSensor(SteuerungEntity, SensorEntity):
         elif key == "input_contact":
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = ["open", "tilted", "closed"]
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        # The external command only arrives as an event: after a restart the last
+        # value is taken over from before (display only, nothing is executed).
+        if self._input == "input_external" and self.controller.last_external is None:
+            last = await self.async_get_last_state()
+            if last is not None and last.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+                self.controller.last_external = last.state
 
     @property
     def native_value(self):
@@ -158,7 +175,7 @@ class DelaySensor(SteuerungEntity, SensorEntity):
         return {"faellig_um": self.controller.delay_status()[1]}
 
 
-class LastCommandSensor(SteuerungEntity, SensorEntity):
+class LastCommandSensor(SteuerungEntity, SensorEntity, RestoreEntity):
     """Last command sent to the shutter with its trigger; attribute: the last 12 commands."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -166,6 +183,22 @@ class LastCommandSensor(SteuerungEntity, SensorEntity):
 
     def __init__(self, controller, entry) -> None:
         super().__init__(controller, entry, "last_command")
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        # Keep the last command and the log across a restart (not overwriting newer ones)
+        c = self.controller
+        if c.last_action is not None:
+            return
+        last = await self.async_get_last_state()
+        if last is None or last.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return
+        c.last_action = last.state
+        log = last.attributes.get("protokoll")
+        if isinstance(log, list):
+            c.action_log.extend(str(x) for x in log[: c.action_log.maxlen])
+        if not c.action_log:
+            c.action_log.append(last.state)
 
     @property
     def native_value(self) -> str | None:

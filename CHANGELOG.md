@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.12
+
+* The sensors *Last command* and *Input external command* are no longer `unknown` after every restart. *Last command* (including the log of the last 12 commands) is restored from before the restart. *Input external command* shows the current value of the external input right after the start, or the last known value if the input is not available yet. This is display only: a command that is already present is not executed again after a restart.
+
 ## 1.10.11
 
 * Diagnostics sensor: the frequently changing or large attributes (raw values of brightness, temperatures, elevation and azimuth, `verzögerung`, `letzter_befehl`, `befehlsprotokoll`) are no longer stored by the recorder. Each instance wrote about 2 MB of attribute data per day. The attributes are still shown live; the same values are recorded by the input sensors and the *Last command* sensor. Existing database entries are not changed and age out with the recorder's purge period.
