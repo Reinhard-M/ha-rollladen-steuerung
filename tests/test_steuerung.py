@@ -889,3 +889,35 @@ async def test_diagnostics_unrecorded_attributes(hass, freezer):
     ent = hass.data["entity_components"]["sensor"].get_entity(e.ids["diagnostics"])
     assert DIAGNOSTICS_UNRECORDED <= ent._state_info["unrecorded_attributes"]
     assert "bedingungen" not in ent._state_info["unrecorded_attributes"]
+
+
+async def test_external_value_shown_after_start_without_driving(hass, freezer):
+    hass.states.async_set("sensor.extern", "Runter")  # steht schon vor dem Start da
+    e = await setup(hass, freezer, external_entity="sensor.extern")
+    assert e.c.last_external == "Runter"
+    assert hass.states.get(e.ids["input_external"]).state == "Runter"
+    assert not e.close and not e.open and not e.pos  # angezeigt, aber nicht ausgefuehrt
+
+
+async def test_last_command_and_external_restored_after_restart(hass, freezer):
+    from homeassistant.core import State
+    from pytest_homeassistant_custom_component.common import mock_restore_cache
+
+    hass.states.async_set("sensor.extern", "unknown")
+    e = await setup(hass, freezer, external_entity="sensor.extern")
+    ids = dict(e.ids)
+    entry = e.c.entry
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    mock_restore_cache(hass, [
+        State(ids["last_command"], "10:00:00 Test: hoch", {"protokoll": ["10:00:00 Test: hoch", "09:00:00 Test: runter"]}),
+        State(ids["input_external"], "Hoch"),
+    ])
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    c = entry.runtime_data
+    assert c.last_action == "10:00:00 Test: hoch"
+    assert list(c.action_log) == ["10:00:00 Test: hoch", "09:00:00 Test: runter"]
+    assert hass.states.get(ids["last_command"]).state == "10:00:00 Test: hoch"
+    assert hass.states.get(ids["input_external"]).state == "Hoch"
+    assert not e.close and not e.open and not e.pos  # nichts wird erneut ausgefuehrt

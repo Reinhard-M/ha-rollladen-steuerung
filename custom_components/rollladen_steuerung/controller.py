@@ -445,6 +445,12 @@ class Controller:
 
         watch([CONF_DAY, CONF_DAYNIGHT], self._on_day_event)
         watch([CONF_EXTERNAL], self._on_external_event)
+        # Show the current value of the external input right away. It is only displayed:
+        # a command that is already there is NOT executed again after a restart.
+        if o.get(CONF_EXTERNAL):
+            st = self._state(o[CONF_EXTERNAL])
+            if st is not None and st.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+                self.last_external = st.state
         if o.get(CONF_BLOCK):  # the input defines the switch (at startup and on every change)
             self.settings["auto_hold"] = self._read_block(bool(self.settings["auto_hold"]))
         watch([CONF_BLOCK], self._on_block_event)
